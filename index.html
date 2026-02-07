@@ -1,0 +1,1040 @@
+<!doctype html>
+<html lang="id" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Certificate &amp; Receipt Generator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    body { box-sizing: border-box; }
+    * { font-family: 'Plus Jakarta Sans', sans-serif; }
+    .canvas-area {
+      background-image: linear-gradient(45deg, #f0f0f0 25%, transparent 25%),
+                        linear-gradient(-45deg, #f0f0f0 25%, transparent 25%),
+                        linear-gradient(45deg, transparent 75%, #f0f0f0 75%),
+                        linear-gradient(-45deg, transparent 75%, #f0f0f0 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    }
+    .textbox-draggable {
+      cursor: move;
+      user-select: none;
+    }
+    .textbox-draggable:hover {
+      outline: 2px dashed #6366f1;
+    }
+    .tab-active {
+      background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+      color: white;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+    }
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #5558e3 0%, #7c4fe8 100%);
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+ </head>
+ <body class="h-full bg-gradient-to-br from-slate-50 to-slate-100">
+  <div id="app" class="h-full w-full flex flex-col overflow-auto"><!-- Header -->
+   <header class="bg-white shadow-sm border-b border-slate-200 px-6 py-4">
+    <h1 id="app-title" class="text-2xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">Certificate &amp; Receipt Generator</h1>
+   </header><!-- Tabs -->
+   <div class="bg-white border-b border-slate-200 px-6 py-3 flex gap-2"><button id="tab-certificate" onclick="switchTab('certificate')" class="px-6 py-2.5 rounded-lg font-semibold transition-all tab-active"> 📜 Sertifikat </button> <button id="tab-receipt" onclick="switchTab('receipt')" class="px-6 py-2.5 rounded-lg font-semibold transition-all bg-slate-100 text-slate-600 hover:bg-slate-200"> 🧾 Kwitansi </button>
+   </div><!-- Main Content -->
+   <div class="flex-1 flex flex-col lg:flex-row gap-4 p-4 overflow-auto"><!-- Left Panel - Canvas -->
+    <div class="flex-1 flex flex-col min-w-0">
+     <div class="bg-white rounded-xl shadow-lg p-4 flex-1 flex flex-col">
+      <div class="flex items-center justify-between mb-4">
+       <h2 id="canvas-title" class="font-semibold text-slate-700">Canvas Sertifikat</h2>
+       <div class="flex gap-2"><label class="btn-primary text-white px-4 py-2 rounded-lg cursor-pointer text-sm font-medium hover:shadow-lg transition-all"> 📁 Upload Background <input type="file" accept="image/*" onchange="uploadBackground(event)" class="hidden"> </label> <button onclick="addTextBox()" class="bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all"> ➕ Tambah Textbox </button>
+       </div>
+      </div><!-- Canvas Area -->
+      <div id="canvas-container" class="flex-1 canvas-area rounded-lg relative overflow-auto border-2 border-dashed border-slate-300 flex items-center justify-center">
+       <div style="width: 595px; height: 842px; position: relative; box-shadow: 0 10px 25px rgba(0,0,0,0.1);">
+        <div id="canvas-bg" class="absolute inset-0 bg-cover bg-center"></div>
+        <div id="textboxes-container" class="absolute inset-0"></div>
+        <div id="no-bg-message" class="absolute inset-0 flex items-center justify-center text-slate-400">
+         <div class="text-center">
+          <div class="text-6xl mb-4">
+           🖼️
+          </div>
+          <p class="text-lg">Upload background untuk memulai</p>
+         </div>
+        </div>
+       </div>
+      </div>
+     </div>
+    </div><!-- Right Panel - Controls -->
+    <div class="w-full lg:w-96 flex flex-col gap-4"><!-- Textbox List -->
+     <div class="bg-white rounded-xl shadow-lg p-4">
+      <h3 class="font-semibold text-slate-700 mb-3">📝 Daftar Textbox</h3>
+      <div id="textbox-list" class="space-y-2 max-h-48 overflow-y-auto">
+       <p class="text-slate-400 text-sm text-center py-4">Belum ada textbox</p>
+      </div>
+     </div><!-- Signature Management -->
+     <div class="bg-white rounded-xl shadow-lg p-4">
+      <h3 class="font-semibold text-slate-700 mb-3">✍️ Tanda Tangan</h3><label class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-3 rounded-lg cursor-pointer text-sm font-medium transition-all flex items-center justify-center gap-2 border-2 border-dashed border-slate-300 mb-3"> 📷 Upload Tanda Tangan (PNG) <input type="file" accept=".png,.jpg,.jpeg" onchange="uploadSignature(event)" class="hidden"> </label>
+      <div id="signature-list" class="space-y-2">
+       <p class="text-slate-400 text-sm text-center py-4">Belum ada tanda tangan</p>
+      </div>
+     </div><!-- Stamp Management -->
+     <div class="bg-white rounded-xl shadow-lg p-4">
+      <h3 class="font-semibold text-slate-700 mb-3">🔖 Stempel</h3><label class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-3 rounded-lg cursor-pointer text-sm font-medium transition-all flex items-center justify-center gap-2 border-2 border-dashed border-slate-300 mb-3"> 🖼️ Upload Stempel (PNG) <input type="file" accept=".png,.jpg,.jpeg" onchange="uploadStamp(event)" class="hidden"> </label>
+      <div id="stamp-list" class="space-y-2">
+       <p class="text-slate-400 text-sm text-center py-4">Belum ada stempel</p>
+      </div>
+     </div><!-- Data Import -->
+     <div class="bg-white rounded-xl shadow-lg p-4">
+      <h3 class="font-semibold text-slate-700 mb-3">📊 Import Data (Excel/CSV)</h3>
+      <p class="text-xs text-slate-500 mb-3">Format: Kolom A = Nomor, Kolom B = Nama</p><label class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-3 rounded-lg cursor-pointer text-sm font-medium transition-all flex items-center justify-center gap-2 border-2 border-dashed border-slate-300"> 📥 Upload Excel/CSV <input type="file" accept=".csv,.xlsx,.xls" onchange="importData(event)" class="hidden"> </label>
+     </div><!-- Data List -->
+     <div class="bg-white rounded-xl shadow-lg p-4 flex-1 flex flex-col min-h-0">
+      <div class="flex items-center justify-between mb-3">
+       <h3 class="font-semibold text-slate-700">📋 Data Dokumen</h3><button onclick="clearAllData()" class="text-red-500 hover:text-red-600 text-sm font-medium"> 🗑️ Hapus Semua </button>
+      </div>
+      <div id="data-list" class="flex-1 overflow-y-auto space-y-2" style="max-height: 200px;">
+       <p class="text-slate-400 text-sm text-center py-4">Belum ada data</p>
+      </div>
+      <div class="mt-3 pt-3 border-t border-slate-200">
+       <div class="flex gap-2 mb-2"><input type="text" id="manual-number" placeholder="Nomor" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"> <input type="text" id="manual-name" placeholder="Nama" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+       </div><button onclick="addManualData()" class="w-full btn-primary text-white px-4 py-2 rounded-lg text-sm font-medium transition-all"> ➕ Tambah Data Manual </button>
+      </div>
+     </div><!-- Generate Button --> <button onclick="generateDocuments()" class="w-full btn-primary text-white px-6 py-4 rounded-xl font-semibold text-lg shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2"> 🚀 Generate Dokumen </button>
+    </div>
+   </div><!-- Preview Modal -->
+   <div id="preview-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-full overflow-auto">
+     <div class="flex items-center justify-between p-4 border-b border-slate-200">
+      <h3 class="font-semibold text-lg text-slate-700">Preview Dokumen</h3><button onclick="closePreview()" class="text-slate-400 hover:text-slate-600 text-2xl">×</button>
+     </div>
+     <div id="preview-content" class="p-4">
+      <div id="preview-navigation" class="flex items-center justify-between mb-4"><button onclick="prevPreview()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg font-medium">← Sebelumnya</button> <span id="preview-counter" class="text-slate-600 font-medium">1 / 1</span> <button onclick="nextPreview()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg font-medium">Selanjutnya →</button>
+      </div>
+      <div id="preview-canvas" class="relative mx-auto" style="width: 595px; height: 842px; box-shadow: 0 10px 25px rgba(0,0,0,0.1);">
+       <div id="preview-bg" class="absolute inset-0 bg-cover bg-center rounded-lg"></div>
+       <div id="preview-textboxes" class="absolute inset-0"></div>
+      </div>
+      <div class="mt-4 flex justify-center"><button onclick="downloadCurrent()" class="btn-primary text-white px-6 py-3 rounded-lg font-medium"> 📥 Download Dokumen Ini </button>
+      </div>
+     </div>
+    </div>
+   </div>
+  </div>
+  <script>
+    // State
+    let currentTab = 'certificate';
+    let textboxes = { certificate: [], receipt: [] };
+    let backgrounds = { certificate: null, receipt: null };
+    let signatures = { certificate: [], receipt: [] };
+    let stamps = { certificate: [], receipt: [] };
+    let documents = [];
+    let currentPreviewIndex = 0;
+    let textboxIdCounter = 0;
+    let signatureIdCounter = 0;
+    let stampIdCounter = 0;
+    let dragState = null;
+
+    // Config
+    const defaultConfig = {
+      app_title: 'Certificate & Receipt Generator',
+      primary_color: '#6366f1',
+      secondary_color: '#8b5cf6',
+      background_color: '#f8fafc',
+      text_color: '#334155',
+      accent_color: '#10b981'
+    };
+
+    // Data Handler
+    const dataHandler = {
+      onDataChanged(data) {
+        documents = data;
+        renderDataList();
+      }
+    };
+
+    // Initialize SDKs
+    async function initApp() {
+      // Init Element SDK
+      if (window.elementSdk) {
+        window.elementSdk.init({
+          defaultConfig,
+          onConfigChange: async (config) => {
+            document.getElementById('app-title').textContent = config.app_title || defaultConfig.app_title;
+          },
+          mapToCapabilities: (config) => ({
+            recolorables: [
+              { get: () => config.primary_color || defaultConfig.primary_color, set: (v) => window.elementSdk.setConfig({ primary_color: v }) },
+              { get: () => config.background_color || defaultConfig.background_color, set: (v) => window.elementSdk.setConfig({ background_color: v }) },
+              { get: () => config.text_color || defaultConfig.text_color, set: (v) => window.elementSdk.setConfig({ text_color: v }) }
+            ],
+            borderables: [],
+            fontEditable: undefined,
+            fontSizeable: undefined
+          }),
+          mapToEditPanelValues: (config) => new Map([
+            ['app_title', config.app_title || defaultConfig.app_title]
+          ])
+        });
+      }
+
+      // Init Data SDK
+      if (window.dataSdk) {
+        const result = await window.dataSdk.init(dataHandler);
+        if (!result.isOk) {
+          console.error('Failed to init data SDK');
+        }
+      }
+    }
+
+    initApp();
+
+    // Tab switching
+    function switchTab(tab) {
+      currentTab = tab;
+      
+      document.getElementById('tab-certificate').className = tab === 'certificate' 
+        ? 'px-6 py-2.5 rounded-lg font-semibold transition-all tab-active'
+        : 'px-6 py-2.5 rounded-lg font-semibold transition-all bg-slate-100 text-slate-600 hover:bg-slate-200';
+      
+      document.getElementById('tab-receipt').className = tab === 'receipt'
+        ? 'px-6 py-2.5 rounded-lg font-semibold transition-all tab-active'
+        : 'px-6 py-2.5 rounded-lg font-semibold transition-all bg-slate-100 text-slate-600 hover:bg-slate-200';
+      
+      document.getElementById('canvas-title').textContent = tab === 'certificate' ? 'Canvas Sertifikat' : 'Canvas Kwitansi';
+      
+      renderCanvas();
+      renderTextboxList();
+      renderSignatureList();
+      renderStampList();
+    }
+
+    // Background upload
+    function uploadBackground(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        backgrounds[currentTab] = e.target.result;
+        renderCanvas();
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    // Render canvas
+    function renderCanvas() {
+      const bg = backgrounds[currentTab];
+      const bgEl = document.getElementById('canvas-bg');
+      const msgEl = document.getElementById('no-bg-message');
+      
+      if (bg) {
+        bgEl.style.backgroundImage = `url(${bg})`;
+        msgEl.classList.add('hidden');
+      } else {
+        bgEl.style.backgroundImage = '';
+        msgEl.classList.remove('hidden');
+      }
+      
+      renderTextboxes();
+      renderSignatures();
+    }
+
+    // Add textbox
+    function addTextBox() {
+      const id = ++textboxIdCounter;
+      textboxes[currentTab].push({
+        id,
+        label: `Textbox ${id}`,
+        x: 50,
+        y: 50,
+        width: 200,
+        fontSize: 16,
+        fontWeight: 'normal',
+        color: '#000000',
+        align: 'left',
+        placeholder: '{nama}' // Can be {nama}, {nomor}, or custom
+      });
+      
+      renderTextboxes();
+      renderTextboxList();
+    }
+
+    // Render textboxes on canvas
+    function renderTextboxes() {
+      const container = document.getElementById('textboxes-container');
+      container.innerHTML = '';
+      
+      textboxes[currentTab].forEach(tb => {
+        const el = document.createElement('div');
+        el.className = 'textbox-draggable absolute bg-white/90 border-2 border-indigo-400 rounded px-2 py-1 shadow-sm';
+        el.style.left = tb.x + 'px';
+        el.style.top = tb.y + 'px';
+        el.style.minWidth = tb.width + 'px';
+        el.style.fontSize = tb.fontSize + 'px';
+        el.style.fontWeight = tb.fontWeight;
+        el.style.color = tb.color;
+        el.style.textAlign = tb.align;
+        el.textContent = tb.placeholder;
+        el.dataset.id = tb.id;
+        
+        // Drag functionality
+        el.addEventListener('mousedown', (e) => startDrag(e, tb));
+        
+        container.appendChild(el);
+      });
+    }
+
+    // Drag functionality
+    function startDrag(e, textbox) {
+      e.preventDefault();
+      const container = document.getElementById('textboxes-container');
+      const rect = container.getBoundingClientRect();
+      
+      dragState = {
+        textbox,
+        startX: e.clientX,
+        startY: e.clientY,
+        origX: textbox.x,
+        origY: textbox.y
+      };
+      
+      document.addEventListener('mousemove', onDrag);
+      document.addEventListener('mouseup', endDrag);
+    }
+
+    function onDrag(e) {
+      if (!dragState) return;
+      
+      const dx = e.clientX - dragState.startX;
+      const dy = e.clientY - dragState.startY;
+      
+      dragState.textbox.x = Math.max(0, dragState.origX + dx);
+      dragState.textbox.y = Math.max(0, dragState.origY + dy);
+      
+      renderTextboxes();
+      renderSignatures();
+    }
+
+    function endDrag() {
+      dragState = null;
+      document.removeEventListener('mousemove', onDrag);
+      document.removeEventListener('mouseup', endDrag);
+    }
+
+    // Render textbox list
+    function renderTextboxList() {
+      const list = document.getElementById('textbox-list');
+      const tbs = textboxes[currentTab];
+      
+      if (tbs.length === 0) {
+        list.innerHTML = '<p class="text-slate-400 text-sm text-center py-4">Belum ada textbox</p>';
+        return;
+      }
+      
+      list.innerHTML = tbs.map(tb => `
+        <div class="bg-slate-50 rounded-lg p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <input type="text" value="${tb.label}" onchange="updateTextbox(${tb.id}, 'label', this.value)" 
+              class="font-medium text-slate-700 bg-transparent border-b border-transparent hover:border-slate-300 focus:border-indigo-500 focus:outline-none">
+            <button onclick="deleteTextbox(${tb.id})" class="text-red-400 hover:text-red-600">🗑️</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <select onchange="updateTextbox(${tb.id}, 'placeholder', this.value)" class="text-xs px-2 py-1 border border-slate-200 rounded">
+              <option value="{nama}" ${tb.placeholder === '{nama}' ? 'selected' : ''}>Nama</option>
+              <option value="{nomor}" ${tb.placeholder === '{nomor}' ? 'selected' : ''}>Nomor</option>
+              <option value="custom" ${!tb.placeholder.startsWith('{') ? 'selected' : ''}>Custom</option>
+            </select>
+            <input type="number" value="${tb.fontSize}" onchange="updateTextbox(${tb.id}, 'fontSize', parseInt(this.value))" 
+              class="text-xs px-2 py-1 border border-slate-200 rounded" placeholder="Font size">
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <input type="color" value="${tb.color}" onchange="updateTextbox(${tb.id}, 'color', this.value)" class="w-full h-6 rounded cursor-pointer">
+            <select onchange="updateTextbox(${tb.id}, 'fontWeight', this.value)" class="text-xs px-1 py-1 border border-slate-200 rounded">
+              <option value="normal" ${tb.fontWeight === 'normal' ? 'selected' : ''}>Normal</option>
+              <option value="bold" ${tb.fontWeight === 'bold' ? 'selected' : ''}>Bold</option>
+            </select>
+            <select onchange="updateTextbox(${tb.id}, 'align', this.value)" class="text-xs px-1 py-1 border border-slate-200 rounded">
+              <option value="left" ${tb.align === 'left' ? 'selected' : ''}>Left</option>
+              <option value="center" ${tb.align === 'center' ? 'selected' : ''}>Center</option>
+              <option value="right" ${tb.align === 'right' ? 'selected' : ''}>Right</option>
+            </select>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Update textbox property
+    function updateTextbox(id, prop, value) {
+      const tb = textboxes[currentTab].find(t => t.id === id);
+      if (tb) {
+        tb[prop] = value;
+        renderTextboxes();
+        renderTextboxList();
+      }
+    }
+
+    // Delete textbox
+    function deleteTextbox(id) {
+      textboxes[currentTab] = textboxes[currentTab].filter(t => t.id !== id);
+      renderTextboxes();
+      renderTextboxList();
+    }
+
+    // Upload signature
+    function uploadSignature(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const id = ++signatureIdCounter;
+        signatures[currentTab].push({
+          id,
+          label: `Tanda Tangan ${id}`,
+          image: e.target.result,
+          x: 50,
+          y: 700,
+          width: 100,
+          height: 50
+        });
+        
+        renderSignatures();
+        renderSignatureList();
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    // Render signatures on canvas
+    function renderSignatures() {
+      const container = document.getElementById('textboxes-container');
+      
+      signatures[currentTab].forEach(sig => {
+        const el = document.createElement('div');
+        el.className = 'textbox-draggable absolute border-2 border-amber-400 rounded shadow-sm cursor-move';
+        el.style.left = sig.x + 'px';
+        el.style.top = sig.y + 'px';
+        el.style.width = sig.width + 'px';
+        el.style.height = sig.height + 'px';
+        el.style.backgroundImage = `url(${sig.image})`;
+        el.style.backgroundSize = 'contain';
+        el.style.backgroundRepeat = 'no-repeat';
+        el.style.backgroundPosition = 'center';
+        el.dataset.id = sig.id;
+        el.dataset.type = 'signature';
+        
+        // Drag functionality
+        el.addEventListener('mousedown', (e) => startDragSignature(e, sig));
+        
+        container.appendChild(el);
+      });
+    }
+
+    // Drag signature
+    function startDragSignature(e, signature) {
+      e.preventDefault();
+      
+      dragState = {
+        signature,
+        startX: e.clientX,
+        startY: e.clientY,
+        origX: signature.x,
+        origY: signature.y
+      };
+      
+      document.addEventListener('mousemove', onDragSignature);
+      document.addEventListener('mouseup', endDragSignature);
+    }
+
+    function onDragSignature(e) {
+      if (!dragState || !dragState.signature) return;
+      
+      const dx = e.clientX - dragState.startX;
+      const dy = e.clientY - dragState.startY;
+      
+      dragState.signature.x = Math.max(0, dragState.origX + dx);
+      dragState.signature.y = Math.max(0, dragState.origY + dy);
+      
+      renderSignatures();
+    }
+
+    function endDragSignature() {
+      dragState = null;
+      document.removeEventListener('mousemove', onDragSignature);
+      document.removeEventListener('mouseup', endDragSignature);
+    }
+
+    // Render signature list
+    function renderSignatureList() {
+      const list = document.getElementById('signature-list');
+      const sigs = signatures[currentTab];
+      
+      if (sigs.length === 0) {
+        list.innerHTML = '<p class="text-slate-400 text-sm text-center py-4">Belum ada tanda tangan</p>';
+        return;
+      }
+      
+      list.innerHTML = sigs.map(sig => `
+        <div class="bg-slate-50 rounded-lg p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <input type="text" value="${sig.label}" onchange="updateSignature(${sig.id}, 'label', this.value)" 
+              class="font-medium text-slate-700 bg-transparent border-b border-transparent hover:border-slate-300 focus:border-indigo-500 focus:outline-none flex-1">
+            <button onclick="deleteSignature(${sig.id})" class="text-red-400 hover:text-red-600">🗑️</button>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <input type="number" value="${sig.width}" onchange="updateSignature(${sig.id}, 'width', parseInt(this.value))" 
+              class="text-xs px-2 py-1 border border-slate-200 rounded" placeholder="Lebar">
+            <input type="number" value="${sig.height}" onchange="updateSignature(${sig.id}, 'height', parseInt(this.value))" 
+              class="text-xs px-2 py-1 border border-slate-200 rounded" placeholder="Tinggi">
+            <button onclick="previewSignature(${sig.id})" class="text-xs px-2 py-1 bg-blue-100 text-blue-600 rounded font-medium hover:bg-blue-200">
+              👁️ Lihat
+            </button>
+          </div>
+          <div class="bg-white p-2 rounded border border-slate-200">
+            <img src="${sig.image}" alt="Signature" style="height: 40px; object-fit: contain; width: 100%;">
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Update signature property
+    function updateSignature(id, prop, value) {
+      const sig = signatures[currentTab].find(s => s.id === id);
+      if (sig) {
+        sig[prop] = value;
+        renderSignatures();
+        renderSignatureList();
+      }
+    }
+
+    // Delete signature
+    function deleteSignature(id) {
+      signatures[currentTab] = signatures[currentTab].filter(s => s.id !== id);
+      renderSignatures();
+      renderSignatureList();
+    }
+
+    // Preview signature
+    function previewSignature(id) {
+      const sig = signatures[currentTab].find(s => s.id === id);
+      if (sig) {
+        const msg = document.createElement('div');
+        msg.className = 'fixed top-4 right-4 bg-blue-500 text-white px-4 py-2 rounded-lg shadow-lg z-50';
+        msg.textContent = `${sig.label}: ${sig.width}x${sig.height} px`;
+        document.body.appendChild(msg);
+        setTimeout(() => msg.remove(), 2000);
+      }
+    }
+
+    // Upload stamp
+    function uploadStamp(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const id = ++stampIdCounter;
+        stamps[currentTab].push({
+          id,
+          label: `Stempel ${id}`,
+          image: e.target.result,
+          x: 400,
+          y: 700,
+          width: 120,
+          height: 80,
+          rotation: 0,
+          opacity: 1
+        });
+        
+        renderStamps();
+        renderStampList();
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    // Render stamps on canvas
+    function renderStamps() {
+      const container = document.getElementById('textboxes-container');
+      
+      stamps[currentTab].forEach(stamp => {
+        const el = document.createElement('div');
+        el.className = 'textbox-draggable absolute border-2 border-rose-400 rounded shadow-sm cursor-move';
+        el.style.left = stamp.x + 'px';
+        el.style.top = stamp.y + 'px';
+        el.style.width = stamp.width + 'px';
+        el.style.height = stamp.height + 'px';
+        el.style.backgroundImage = `url(${stamp.image})`;
+        el.style.backgroundSize = 'contain';
+        el.style.backgroundRepeat = 'no-repeat';
+        el.style.backgroundPosition = 'center';
+        el.style.transform = `rotate(${stamp.rotation}deg)`;
+        el.style.opacity = stamp.opacity;
+        el.dataset.id = stamp.id;
+        el.dataset.type = 'stamp';
+        
+        // Drag functionality
+        el.addEventListener('mousedown', (e) => startDragStamp(e, stamp));
+        
+        container.appendChild(el);
+      });
+    }
+
+    // Drag stamp
+    function startDragStamp(e, stamp) {
+      e.preventDefault();
+      
+      dragState = {
+        stamp,
+        startX: e.clientX,
+        startY: e.clientY,
+        origX: stamp.x,
+        origY: stamp.y
+      };
+      
+      document.addEventListener('mousemove', onDragStamp);
+      document.addEventListener('mouseup', endDragStamp);
+    }
+
+    function onDragStamp(e) {
+      if (!dragState || !dragState.stamp) return;
+      
+      const dx = e.clientX - dragState.startX;
+      const dy = e.clientY - dragState.startY;
+      
+      dragState.stamp.x = Math.max(0, dragState.origX + dx);
+      dragState.stamp.y = Math.max(0, dragState.origY + dy);
+      
+      renderStamps();
+    }
+
+    function endDragStamp() {
+      dragState = null;
+      document.removeEventListener('mousemove', onDragStamp);
+      document.removeEventListener('mouseup', endDragStamp);
+    }
+
+    // Render stamp list
+    function renderStampList() {
+      const list = document.getElementById('stamp-list');
+      const stps = stamps[currentTab];
+      
+      if (stps.length === 0) {
+        list.innerHTML = '<p class="text-slate-400 text-sm text-center py-4">Belum ada stempel</p>';
+        return;
+      }
+      
+      list.innerHTML = stps.map(stamp => `
+        <div class="bg-slate-50 rounded-lg p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <input type="text" value="${stamp.label}" onchange="updateStamp(${stamp.id}, 'label', this.value)" 
+              class="font-medium text-slate-700 bg-transparent border-b border-transparent hover:border-slate-300 focus:border-indigo-500 focus:outline-none flex-1">
+            <button onclick="deleteStamp(${stamp.id})" class="text-red-400 hover:text-red-600">🗑️</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="number" value="${stamp.width}" onchange="updateStamp(${stamp.id}, 'width', parseInt(this.value))" 
+              class="text-xs px-2 py-1 border border-slate-200 rounded" placeholder="Lebar">
+            <input type="number" value="${stamp.height}" onchange="updateStamp(${stamp.id}, 'height', parseInt(this.value))" 
+              class="text-xs px-2 py-1 border border-slate-200 rounded" placeholder="Tinggi">
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <input type="number" min="0" max="360" value="${stamp.rotation}" onchange="updateStamp(${stamp.id}, 'rotation', parseInt(this.value))" 
+              class="text-xs px-2 py-1 border border-slate-200 rounded" placeholder="Rotasi (°)">
+            <input type="range" min="0" max="1" step="0.1" value="${stamp.opacity}" onchange="updateStamp(${stamp.id}, 'opacity', parseFloat(this.value))" 
+              class="col-span-2 w-full">
+          </div>
+          <div class="bg-white p-2 rounded border border-slate-200 flex items-center justify-center" style="min-height: 50px;">
+            <img src="${stamp.image}" alt="Stamp" style="height: 45px; object-fit: contain; width: auto; transform: rotate(${stamp.rotation}deg); opacity: ${stamp.opacity};">
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Update stamp property
+    function updateStamp(id, prop, value) {
+      const stamp = stamps[currentTab].find(s => s.id === id);
+      if (stamp) {
+        stamp[prop] = value;
+        renderStamps();
+        renderStampList();
+      }
+    }
+
+    // Delete stamp
+    function deleteStamp(id) {
+      stamps[currentTab] = stamps[currentTab].filter(s => s.id !== id);
+      renderStamps();
+      renderStampList();
+    }
+
+    // Import data from CSV/Excel
+    function importData(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const text = e.target.result;
+        const lines = text.split(/\r?\n/).filter(line => line.trim());
+        
+        // Skip header if present
+        const startIndex = lines[0].toLowerCase().includes('nomor') || lines[0].toLowerCase().includes('nama') ? 1 : 0;
+        
+        for (let i = startIndex; i < lines.length; i++) {
+          const parts = lines[i].split(/[,;\t]/);
+          if (parts.length >= 2) {
+            const docNumber = parts[0].trim();
+            const recipientName = parts[1].trim();
+            
+            if (docNumber && recipientName && documents.length < 999) {
+              const result = await window.dataSdk.create({
+                id: Date.now().toString() + i,
+                type: currentTab,
+                document_number: docNumber,
+                recipient_name: recipientName,
+                created_at: new Date().toISOString()
+              });
+              
+              if (!result.isOk) {
+                console.error('Failed to save data');
+              }
+            }
+          }
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    // Render data list
+    function renderDataList() {
+      const list = document.getElementById('data-list');
+      const filteredDocs = documents.filter(d => d.type === currentTab);
+      
+      if (filteredDocs.length === 0) {
+        list.innerHTML = '<p class="text-slate-400 text-sm text-center py-4">Belum ada data</p>';
+        return;
+      }
+      
+      list.innerHTML = filteredDocs.map(doc => `
+        <div class="flex items-center justify-between bg-slate-50 rounded-lg px-3 py-2">
+          <div class="flex-1 min-w-0">
+            <p class="font-medium text-slate-700 text-sm truncate">${doc.recipient_name}</p>
+            <p class="text-xs text-slate-500">${doc.document_number}</p>
+          </div>
+          <button onclick="deleteData('${doc.__backendId}')" class="text-red-400 hover:text-red-600 ml-2">🗑️</button>
+        </div>
+      `).join('');
+    }
+
+    // Add manual data
+    async function addManualData() {
+      const numberEl = document.getElementById('manual-number');
+      const nameEl = document.getElementById('manual-name');
+      
+      const docNumber = numberEl.value.trim();
+      const recipientName = nameEl.value.trim();
+      
+      if (!docNumber || !recipientName) return;
+      
+      if (documents.length >= 999) {
+        const msg = document.createElement('div');
+        msg.className = 'fixed top-4 right-4 bg-red-500 text-white px-4 py-2 rounded-lg shadow-lg z-50';
+        msg.textContent = 'Batas maksimal 999 data tercapai!';
+        document.body.appendChild(msg);
+        setTimeout(() => msg.remove(), 3000);
+        return;
+      }
+      
+      const result = await window.dataSdk.create({
+        id: Date.now().toString(),
+        type: currentTab,
+        document_number: docNumber,
+        recipient_name: recipientName,
+        created_at: new Date().toISOString()
+      });
+      
+      if (result.isOk) {
+        numberEl.value = '';
+        nameEl.value = '';
+      }
+    }
+
+    // Delete single data
+    async function deleteData(backendId) {
+      const doc = documents.find(d => d.__backendId === backendId);
+      if (doc) {
+        await window.dataSdk.delete(doc);
+      }
+    }
+
+    // Clear all data
+    async function clearAllData() {
+      const filtered = documents.filter(d => d.type === currentTab);
+      for (const doc of filtered) {
+        await window.dataSdk.delete(doc);
+      }
+    }
+
+    // Generate documents preview
+    function generateDocuments() {
+      const filteredDocs = documents.filter(d => d.type === currentTab);
+      
+      if (filteredDocs.length === 0) {
+        const msg = document.createElement('div');
+        msg.className = 'fixed top-4 right-4 bg-amber-500 text-white px-4 py-2 rounded-lg shadow-lg z-50';
+        msg.textContent = 'Tidak ada data untuk di-generate!';
+        document.body.appendChild(msg);
+        setTimeout(() => msg.remove(), 3000);
+        return;
+      }
+      
+      if (!backgrounds[currentTab]) {
+        const msg = document.createElement('div');
+        msg.className = 'fixed top-4 right-4 bg-amber-500 text-white px-4 py-2 rounded-lg shadow-lg z-50';
+        msg.textContent = 'Upload background terlebih dahulu!';
+        document.body.appendChild(msg);
+        setTimeout(() => msg.remove(), 3000);
+        return;
+      }
+      
+      currentPreviewIndex = 0;
+      showPreview();
+    }
+
+    // Show preview modal
+    function showPreview() {
+      const modal = document.getElementById('preview-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      renderPreview();
+    }
+
+    // Close preview
+    function closePreview() {
+      const modal = document.getElementById('preview-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // Navigate preview
+    function prevPreview() {
+      const filteredDocs = documents.filter(d => d.type === currentTab);
+      if (currentPreviewIndex > 0) {
+        currentPreviewIndex--;
+        renderPreview();
+      }
+    }
+
+    function nextPreview() {
+      const filteredDocs = documents.filter(d => d.type === currentTab);
+      if (currentPreviewIndex < filteredDocs.length - 1) {
+        currentPreviewIndex++;
+        renderPreview();
+      }
+    }
+
+    // Render preview
+    function renderPreview() {
+      const filteredDocs = documents.filter(d => d.type === currentTab);
+      const doc = filteredDocs[currentPreviewIndex];
+      
+      document.getElementById('preview-counter').textContent = `${currentPreviewIndex + 1} / ${filteredDocs.length}`;
+      document.getElementById('preview-bg').style.backgroundImage = `url(${backgrounds[currentTab]})`;
+      
+      const container = document.getElementById('preview-textboxes');
+      container.innerHTML = '';
+      
+      // Render textboxes
+      textboxes[currentTab].forEach(tb => {
+        const el = document.createElement('div');
+        el.className = 'absolute';
+        el.style.left = tb.x + 'px';
+        el.style.top = tb.y + 'px';
+        el.style.minWidth = tb.width + 'px';
+        el.style.fontSize = tb.fontSize + 'px';
+        el.style.fontWeight = tb.fontWeight;
+        el.style.color = tb.color;
+        el.style.textAlign = tb.align;
+        
+        let content = tb.placeholder;
+        if (content === '{nama}') content = doc.recipient_name;
+        else if (content === '{nomor}') content = doc.document_number;
+        
+        el.textContent = content;
+        container.appendChild(el);
+      });
+
+      // Render signatures
+      signatures[currentTab].forEach(sig => {
+        const el = document.createElement('div');
+        el.className = 'absolute';
+        el.style.left = sig.x + 'px';
+        el.style.top = sig.y + 'px';
+        el.style.width = sig.width + 'px';
+        el.style.height = sig.height + 'px';
+        el.style.backgroundImage = `url(${sig.image})`;
+        el.style.backgroundSize = 'contain';
+        el.style.backgroundRepeat = 'no-repeat';
+        el.style.backgroundPosition = 'center';
+        
+        container.appendChild(el);
+      });
+
+      // Render stamps
+      stamps[currentTab].forEach(stamp => {
+        const el = document.createElement('div');
+        el.className = 'absolute';
+        el.style.left = stamp.x + 'px';
+        el.style.top = stamp.y + 'px';
+        el.style.width = stamp.width + 'px';
+        el.style.height = stamp.height + 'px';
+        el.style.backgroundImage = `url(${stamp.image})`;
+        el.style.backgroundSize = 'contain';
+        el.style.backgroundRepeat = 'no-repeat';
+        el.style.backgroundPosition = 'center';
+        el.style.transform = `rotate(${stamp.rotation}deg)`;
+        el.style.opacity = stamp.opacity;
+        
+        container.appendChild(el);
+      });
+    }
+
+    // Download current document
+    function downloadCurrent() {
+      const canvas = document.getElementById('preview-canvas');
+      
+      // Create a canvas element to draw the document (A4: 595x842 at 72 DPI, or 2480x3508 at 300 DPI)
+      const c = document.createElement('canvas');
+      c.width = 595;
+      c.height = 842;
+      const ctx = c.getContext('2d');
+      
+      // Draw background
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        ctx.drawImage(img, 0, 0, 595, 842);
+        
+        // Draw textboxes
+        const filteredDocs = documents.filter(d => d.type === currentTab);
+        const doc = filteredDocs[currentPreviewIndex];
+        
+        textboxes[currentTab].forEach(tb => {
+          ctx.font = `${tb.fontWeight} ${tb.fontSize}px 'Plus Jakarta Sans', sans-serif`;
+          ctx.fillStyle = tb.color;
+          ctx.textAlign = tb.align;
+          
+          let content = tb.placeholder;
+          if (content === '{nama}') content = doc.recipient_name;
+          else if (content === '{nomor}') content = doc.document_number;
+          
+          let x = tb.x;
+          if (tb.align === 'center') x += tb.width / 2;
+          else if (tb.align === 'right') x += tb.width;
+          
+          ctx.fillText(content, x, tb.y + tb.fontSize);
+        });
+
+        // Draw signatures
+        let sigCount = 0;
+        signatures[currentTab].forEach(sig => {
+          const sigImg = new Image();
+          sigImg.crossOrigin = 'anonymous';
+          sigImg.onload = () => {
+            ctx.drawImage(sigImg, sig.x, sig.y, sig.width, sig.height);
+            sigCount++;
+            
+            // After all signatures drawn, draw stamps
+            if (sigCount === signatures[currentTab].length) {
+              let stampCount = 0;
+              stamps[currentTab].forEach(stamp => {
+                const stampImg = new Image();
+                stampImg.crossOrigin = 'anonymous';
+                stampImg.onload = () => {
+                  ctx.save();
+                  ctx.globalAlpha = stamp.opacity;
+                  ctx.translate(stamp.x + stamp.width / 2, stamp.y + stamp.height / 2);
+                  ctx.rotate((stamp.rotation * Math.PI) / 180);
+                  ctx.drawImage(stampImg, -stamp.width / 2, -stamp.height / 2, stamp.width, stamp.height);
+                  ctx.restore();
+                  
+                  stampCount++;
+                  
+                  // Download after all stamps are drawn
+                  if (stampCount === stamps[currentTab].length) {
+                    const link = document.createElement('a');
+                    link.download = `${currentTab}_${doc.document_number}.png`;
+                    link.href = c.toDataURL('image/png');
+                    link.click();
+                  }
+                };
+                stampImg.src = stamp.image;
+              });
+
+              // If no stamps, download immediately
+              if (stamps[currentTab].length === 0) {
+                const link = document.createElement('a');
+                link.download = `${currentTab}_${doc.document_number}.png`;
+                link.href = c.toDataURL('image/png');
+                link.click();
+              }
+            }
+          };
+          sigImg.src = sig.image;
+        });
+
+        // If no signatures, handle stamps
+        if (signatures[currentTab].length === 0) {
+          let stampCount = 0;
+          stamps[currentTab].forEach(stamp => {
+            const stampImg = new Image();
+            stampImg.crossOrigin = 'anonymous';
+            stampImg.onload = () => {
+              ctx.save();
+              ctx.globalAlpha = stamp.opacity;
+              ctx.translate(stamp.x + stamp.width / 2, stamp.y + stamp.height / 2);
+              ctx.rotate((stamp.rotation * Math.PI) / 180);
+              ctx.drawImage(stampImg, -stamp.width / 2, -stamp.height / 2, stamp.width, stamp.height);
+              ctx.restore();
+              
+              stampCount++;
+              
+              // Download after all stamps are drawn
+              if (stampCount === stamps[currentTab].length) {
+                const link = document.createElement('a');
+                link.download = `${currentTab}_${doc.document_number}.png`;
+                link.href = c.toDataURL('image/png');
+                link.click();
+              }
+            };
+            stampImg.src = stamp.image;
+          });
+
+          // If no stamps either, download immediately
+          if (stamps[currentTab].length === 0) {
+            const link = document.createElement('a');
+            link.download = `${currentTab}_${doc.document_number}.png`;
+            link.href = c.toDataURL('image/png');
+            link.click();
+          }
+        }
+      };
+      img.src = backgrounds[currentTab];
+    }
+
+    // Initial render
+    renderCanvas();
+    renderTextboxList();
+    renderSignatureList();
+    renderStampList();
+    renderDataList();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9c9f95a5f408fdcc',t:'MTc3MDQzMjY3Ny4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
